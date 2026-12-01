@@ -133,7 +133,7 @@ export function SettingsPage() {
           </section>
 
           {/* Data service endpoint */}
-          <EndpointSection />
+          {config.managedApi ? null : <EndpointSection />}
 
           {/* Workspace data */}
           <section aria-labelledby="workspace-data">
@@ -249,7 +249,7 @@ export function SettingsPage() {
             <div className="mt-3"><LiveDataState error={readiness.error} onRetry={() => { void readiness.refetch() }} /></div>
           </div>
 
-          <div className="border-y border-[var(--line-strong)] bg-[var(--surface-2)] p-4">
+          {config.managedApi ? null : <div className="border-y border-[var(--line-strong)] bg-[var(--surface-2)] p-4">
             <p className="kicker text-[var(--ink)]">API configuration</p>
             <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">
               The build-time default comes from the environment; a hosted endpoint can also be set at runtime above.
@@ -260,7 +260,7 @@ export function SettingsPage() {
 {`VITE_DEMO_MODE=false
 VITE_API_BASE_URL=https://your-hosted-api.example.com`}
             </pre>
-          </div>
+          </div>}
         </aside>
       </div>
     </div>

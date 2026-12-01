@@ -3,15 +3,19 @@ import json
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8-sig', extra='ignore')
+    model_config = SettingsConfigDict(
+        env_file='.env', env_file_encoding='utf-8-sig', extra='ignore', hide_input_in_errors=True,
+    )
     sql_server: str = 'localhost'
     sql_database: str = 'earthtrend_db'
     sql_driver: str = 'ODBC Driver 18 for SQL Server'
+    sql_user: str | None = None
+    sql_password: SecretStr | None = None
     sql_encrypt: bool = True
     sql_trust_server_certificate: bool = False
     sql_timeout: int = Field(default=10, ge=1, le=120)
@@ -26,6 +30,14 @@ class Settings(BaseSettings):
     audit_file_path: Path = Path('data/spatial_fusion_audit.json')
     import_batch_size: int = Field(default=2000, ge=100, le=20000)
     log_level: str = 'INFO'
+
+    @model_validator(mode='after')
+    def check_sql_login(self):
+        if self.sql_user is None and self.sql_password is None:
+            return self
+        if not self.sql_user or not self.sql_password or not self.sql_password.get_secret_value():
+            raise ValueError('SQL_USER and SQL_PASSWORD must both be set for SQL authentication')
+        return self
 
     @field_validator('sql_database')
     @classmethod

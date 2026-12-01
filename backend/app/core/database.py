@@ -9,6 +9,19 @@ from app.core.config import get_settings
 
 def database_url(database: str | None = None) -> URL:
     settings = get_settings()
+    if settings.sql_user is not None and settings.sql_password is not None:
+        # Keep the password in the URL's masked password field, not in its query string.
+        return URL.create(
+            'mssql+pyodbc', username=settings.sql_user, password=settings.sql_password.get_secret_value(),
+            host=settings.sql_server, database=database or settings.sql_database,
+            query={
+                'driver': settings.sql_driver,
+                'Encrypt': 'yes' if settings.sql_encrypt else 'no',
+                'TrustServerCertificate': 'yes' if settings.sql_trust_server_certificate else 'no',
+                'Connection Timeout': str(settings.sql_timeout),
+            },
+        )
+
     def escape(value: str) -> str:
         return '{' + value.replace('}', '}}') + '}'
     connection = (

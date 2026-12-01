@@ -120,7 +120,7 @@ Two terminals:
 
 `Start-Frontend.ps1` pins the API base URL and sets `VITE_DEMO_MODE=false`. Keep the frontend on `localhost:5173`: the backend CORS configuration allows exactly that origin.
 
-**Deployed builds (GitHub Pages) need a hosted API.** Pages is static hosting only; the FastAPI backend must run elsewhere and the build must point at it via the `VITE_API_BASE_URL` repository variable. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the one-time setup and for repointing an already-deployed site at runtime from Settings → Data service endpoint.
+**Deployed builds (GitHub Pages) need a hosted API.** The `PRODUCTION_API_ORIGIN` repository variable supplies the HTTPS data service to the build. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for hosting the API and restoring the certified database.
 
 Readiness check:
 
@@ -154,7 +154,7 @@ Never place database credentials or API keys in frontend environment variables.
 
 ## 12. SQL Server setup and connection
 
-The database uses **Windows Integrated Authentication** — no password is stored anywhere. Connection is configured in `backend/.env` and built in `backend/app/core/database.py` (pyodbc connection string with `Trusted_Connection=yes`, pool pre-ping, per-connection query timeout). Verify driver availability with `Get-OdbcDriver` and database state with `SELECT name, state_desc FROM sys.databases`.
+Local setup uses **Windows Integrated Authentication** by default. Hosted deployments can set `SQL_USER` and `SQL_PASSWORD` as backend secrets. The app uses ODBC Driver 18 with connection pooling and a per-connection query timeout. On Windows, verify the local driver with `Get-OdbcDriver` and databases with `SELECT name, state_desc FROM sys.databases`.
 
 ## 13. Database schema overview
 
@@ -232,9 +232,7 @@ The `Deploy to GitHub Pages` workflow publishes pushes to `main` and supports ma
 
 The frontend URL is [https://mohammed-emad2004.github.io/Earth-Trend-Detective/](https://mohammed-emad2004.github.io/Earth-Trend-Detective/). Pages builds set the repository asset base and enable hash routing, so shared links such as `/#/methodology` work when refreshed.
 
-To connect the published frontend to data, set the repository Actions variable `VITE_API_BASE_URL` to the reachable HTTPS FastAPI origin, then rerun the deployment workflow. Configure the backend `CORS_ORIGINS` to include `https://mohammed-emad2004.github.io`, alongside any local development origins. GitHub Pages serves the frontend build. FastAPI and SQL Server require their own running host. Until the API is connected, data-dependent screens display service errors.
-
-The current database host runs the Windows scheduled task `EarthTrend Live API` at user sign-in. Its supervisor, `scripts/serve-live.py`, keeps FastAPI and the HTTPS tunnel running and updates the Pages API URL when the tunnel address changes. Check `backend/.state/live/status.json` and `backend/.state/live/supervisor.log` for its current state. Start the registered task manually with `Start-ScheduledTask -TaskName 'EarthTrend Live API'` if needed. The database host must remain awake and online while serving live data.
+FastAPI and SQL Server run on production hosting. Configure `PRODUCTION_API_ORIGIN` with the permanent FastAPI HTTPS address and set the backend's `CORS_ORIGINS` to include `https://mohammed-emad2004.github.io`. Before publishing, the Pages workflow checks that the API allows requests from Pages and reports a current database schema and certified data. The [deployment guide](docs/DEPLOYMENT.md) covers the API container and database recovery.
 
 ## 21. Troubleshooting
 
@@ -258,7 +256,7 @@ The current database host runs the Windows scheduled task `EarthTrend Live API` 
 
 ## 23. Security notes
 
-- Windows Integrated Authentication; no passwords in the repository or connection strings.
+- Local Windows authentication or hosted SQL authentication with backend-only secrets.
 - Import submission is disabled until `IMPORT_API_KEY` is configured (constant-time comparison).
 - Error responses never expose stack traces, SQL, credentials or filesystem paths; they carry a `request_id` for log correlation.
 - CORS allows only the documented frontend origin; methods limited to GET/POST.

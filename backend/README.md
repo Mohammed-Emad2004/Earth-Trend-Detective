@@ -1,6 +1,6 @@
 # Earth Trend Detective backend
 
-FastAPI, SQLAlchemy 2.x, Alembic and SQL Server with Windows Integrated Authentication.
+FastAPI, SQLAlchemy 2.x, Alembic and SQL Server. Local development defaults to Windows Integrated Authentication. For hosted SQL authentication and container deployment, see [the deployment guide](../docs/DEPLOYMENT.md).
 This backend serves observed source values, monthly aggregates and descriptive statistics.
 It contains no trained model, predictions, invented tourism records or causal impact scores.
 
@@ -45,8 +45,8 @@ Skip the venv creation/copy if using the environment already prepared here.
 `requirements-lock.txt` pins the complete tested environment including test tools.
 For runtime only, install `requirements.txt`; for tests, install `requirements-dev.txt`.
 
-Edit `.env`. Windows Authentication requires no username/password. All database
-connections use `Trusted_Connection=yes`. `SQL_TRUST_SERVER_CERTIFICATE=false`
+Edit `.env`. Windows Authentication requires no username/password and uses
+`Trusted_Connection=yes` when `SQL_USER` and `SQL_PASSWORD` are unset. `SQL_TRUST_SERVER_CERTIFICATE=false`
 verifies the SQL Server certificate by default. For this local Developer Edition
 with its self-signed certificate, the prepared ignored `.env` explicitly sets
 `SQL_TRUST_SERVER_CERTIFICATE=true`. A deployment should use a trusted certificate

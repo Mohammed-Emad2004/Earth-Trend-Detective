@@ -3,9 +3,8 @@
 // The build-time default comes from VITE_API_BASE_URL. On static deployments
 // (GitHub Pages) that value must point at a hosted FastAPI service; if the
 // deployment ships a local fallback address, no visitor can reach a backend.
-// This module lets any deployed site be pointed at a live service from the
-// Settings page — without a rebuild — and keeps tests working in plain Node
-// (no `@/` alias imports, guarded localStorage access).
+// Outside the managed Pages deployment, Settings can override the service URL
+// for development and custom builds.
 
 import { config } from '../../config.ts'
 
@@ -48,6 +47,7 @@ function storageRemove(storage: Storage, key: string): void {
 
 /** Normalized stored override, or null when the build-time default is in effect. */
 export function getApiBaseUrlOverride(): string | null {
+  if (config.managedApi) return null
   const storage = safeStorage()
   if (!storage) return null
   const raw = storageGet(storage, STORAGE_KEY)
@@ -56,42 +56,14 @@ export function getApiBaseUrlOverride(): string | null {
   return normalized.length > 0 ? normalized : null
 }
 
-/**
- * Runtime-discovered endpoint: the live supervisor republishes the current
- * service origin to the repository's `api-url` branch, so a deployed site can
- * follow a relocated service within seconds — without a rebuild. A manual
- * override (Settings) takes precedence over the discovery layer.
- */
-let discoveredEndpoint: string | null = null
-
-/** Normalized discovered endpoint, or null while only the build default applies. */
-export function getDiscoveredApiBaseUrl(): string | null {
-  return discoveredEndpoint
-}
-
-/** Validate and adopt a discovered endpoint; null clears it. Reports whether the effective endpoint changed. */
-export function applyDiscoveredApiBaseUrl(value: string | null): boolean {
-  if (value == null) {
-    if (discoveredEndpoint == null) return false
-    discoveredEndpoint = null
-    notifyEndpointChanged()
-    return true
-  }
-  const trimmed = value.trim().replace(/\/+$/, '')
-  if (trimmed.length === 0 || !isValidEndpointUrl(trimmed)) return false
-  if (trimmed === discoveredEndpoint) return false
-  discoveredEndpoint = trimmed
-  notifyEndpointChanged()
-  return true
-}
-
 /** Resolve the endpoint actually used for every request right now. */
 export function effectiveApiBaseUrl(): string {
-  return getApiBaseUrlOverride() ?? getDiscoveredApiBaseUrl() ?? config.apiBaseUrl
+  return getApiBaseUrlOverride() ?? config.apiBaseUrl
 }
 
 /** Persist (or clear with null) a runtime endpoint override and notify listeners. */
 export function setApiBaseUrlOverride(value: string | null): void {
+  if (config.managedApi) return
   const storage = safeStorage()
   if (!storage) return
   if (value == null) {

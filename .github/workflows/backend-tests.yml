@@ -56,3 +56,21 @@ jobs:
       - name: Run tests without SQL Server
         # SQL integration fixtures skip unless RUN_SQL_TESTS=1. No replacement database is used.
         run: python -m pytest -q
+
+  api-image:
+    name: Linux API container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test the hosted API image
+        run: |
+          docker build -t earthtrend-api backend
+          docker run --rm earthtrend-api python -c \
+            'import pyodbc; assert "ODBC Driver 18 for SQL Server" in pyodbc.drivers()'
+          container=$(docker run -d -p 127.0.0.1:8000:8000 earthtrend-api)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          curl --fail --silent --show-error --max-time 3 --retry 6 --retry-connrefused \
+            --retry-delay 1 http://127.0.0.1:8000/health

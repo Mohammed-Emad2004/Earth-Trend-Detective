@@ -1,122 +1,38 @@
-# Deployment: connecting the frontend to a live API
+# EarthTrend Lab production deployment
 
-Verified as of November 2026.
+GitHub Pages hosts the React frontend at `https://mohammed-emad2004.github.io/Earth-Trend-Detective/`. The FastAPI service and the certified SQL Server database run on independent hosting. The earlier Windows supervisor used Quick Tunnels with temporary hostnames and depended on the SQL Server PC staying on. Its `api-url` branch and `VITE_API_BASE_URL` repository variable belong to that legacy setup.
 
-## Why "API unavailable" appears on GitHub Pages
+## Restore the database on the host
 
-GitHub Pages is **static hosting** — it serves the built frontend (`dist/`) and can
-never run the FastAPI backend or reach SQL Server. The deploy workflow
-(`.github/workflows/deploy-pages.yml`) builds and publishes the React app only.
+Restore the team's `earthtrend_db` backup on a compatible, production-licensed SQL Server installation with persistent storage and backups. For a managed SQL service that uses BACPAC imports, check schema and SQL compatibility before importing. If the backup is unavailable, recover the original fusion CSV and its audit file and follow the [backend import and certification commands](../backend/README.md). Keep database backups, source data, and secrets in private storage.
 
-The app reads its data-service address from the `VITE_API_BASE_URL` build
-variable (`src/config.ts`). When that repository variable is missing, the build
-falls back to `http://127.0.0.1:8000`, which on a deployed site points at the
-**visitor's own machine** — a place where no backend is running. The workspace
-therefore reports "API unavailable" and "Could not connect to the environmental
-data service". A plain-`http://` endpoint is additionally blocked as mixed
-content, because the Pages origin is served over HTTPS.
+Verify the restored certificate and active dataset before exposing the service. The existing v6 release covers 7,317,772 records across 7,231 cells from 2003-01-01 through 2024-12-26. See [data provenance](DATA_SOURCES.md) and [database verification](DATABASE.md).
 
-## The fix path (once)
+## Run the API container
 
-1. **Host the FastAPI service** on any platform that runs Python containers —
-   Render, Railway, Fly.io, Azure App Service, a VPS behind Caddy/nginx. The
-   service needs:
-   - network access to the SQL Server holding `earthtrend_db`
-   - `CORS_ORIGINS` set to the Pages origins that may call it, e.g.
+Build the Docker image from `backend/` and deploy it with a host-managed restart policy, persistent database connectivity, and a permanent HTTPS URL. Keep at least one replica running if the host supports scaling to zero. Set the liveness probe to `/health` and the readiness probe to `/api/v1/health/readiness`. The readiness check requires a reachable database, the current Alembic revision, and an active certified dataset.
 
-     ```
-     CORS_ORIGINS=https://mohammed-emad2004.github.io,https://maria-ashraf-haleem.github.io
-     ```
+```sh
+docker build -t earthtrend-api backend
+```
 
-     (accepts comma/semicolon-separated strings, a JSON array, or `*` for any
-     origin; requests are unauthenticated reads with no cookies, so `*` is safe
-     for this API.)
-   - the same SQL/settings env vars used locally (see `.env.example` and
-     `backend/README.md`)
+Set these variables on the backend host. Use the host secret store for login credentials.
 
-2. **Point the frontend build at the hosted service.** In the GitHub repo:
-   *Settings → Secrets and variables → Actions → **Variables** → add*
-   `VITE_API_BASE_URL` = `https://your-hosted-api.example.com`
-   (must be `https://`; the deploy workflow now **fails** with an explanatory
-   error when this variable is missing, loopback, or plain http — that guard is
-   what prevents shipping the "API unavailable" state again).
+| Variable | Purpose |
+| --- | --- |
+| `SQL_SERVER` | Network address of the hosted SQL Server, e.g. `tcp:database.example.com,1433` |
+| `SQL_DATABASE` | `earthtrend_db` by default |
+| `SQL_USER`, `SQL_PASSWORD` | SQL login with the database permissions needed for the API |
+| `SQL_ENCRYPT`, `SQL_TRUST_SERVER_CERTIFICATE` | Defaults are `true` and `false`, respectively. Use trusted TLS certificates. |
+| `CORS_ORIGINS` | `https://mohammed-emad2004.github.io` |
+| `PORT` | Host-supplied HTTP port, default `8000` |
 
-3. **Re-run the deploy workflow.** The site build embeds the hosted endpoint.
+Leave `IMPORT_API_KEY` unset on the public API unless import submission is explicitly needed. Run database administration from a separate operator session with its own access.
 
-## Repair an already-deployed site at runtime (no rebuild)
+## Publish the frontend
 
-Visitors (and you) can repoint a deployed site immediately:
-
-*Open the site → **Settings → Data service endpoint***, paste the hosted API
-URL, press **Test connection** (it checks `/api/v1/health/readiness`), then
-**Save endpoint**. The workspace refetches from the new service instantly and
-remembers the choice in that browser. This override is per-browser and never
-part of the shipped build.
-
-The status pill in the top bar polls every 30 s while the API is unreachable,
-so once the endpoint comes back the app reconnects on its own.
+Set the GitHub Actions repository variable `PRODUCTION_API_ORIGIN` to the API's permanent HTTPS origin. The Pages workflow passes it to Vite as `VITE_API_BASE_URL` and checks readiness and CORS before publishing. Visitors use that one endpoint automatically. Verify the published Overview, map, and an analysis in a fresh browser session after deployment.
 
 ## Local development
 
-Nothing changes: `VITE_API_BASE_URL` defaults to `http://127.0.0.1:8000`, the
-backend defaults to allowing `http://localhost:5173` and
-`http://127.0.0.1:5173`, and the Settings page still lets you point a local
-frontend at a remote service while testing.
-
-## Running the API 24/7 on this PC
-
-The live site is served by the supervisor stack (set up once, runs forever):
-
-- **Scheduled task "EarthTrend Live API"** (starts at logon, restarts itself on
-  failure, no time limit) runs `scripts/serve-live.py`, which owns everything:
-  - spawns `uvicorn` on `127.0.0.1:8000` with the right `CORS_ORIGINS`,
-  - runs a `cloudflared` quick tunnel and reads its public `https://*.trycloudflare.com` URL,
-  - probes readiness locally and through the tunnel every 30 s, restarting the
-    backend or tunnel when either stops answering,
-  - publishes the tunnel URL to the `VITE_API_BASE_URL` repository variable and
-    dispatches the Pages deployment, retrying until the run succeeds,
-  - writes its state to `backend/.state/live/status.json` and logs to
-    `backend/.state/live/supervisor.log`.
-
-**What to check when the site is down**: `backend/.state/live/status.json`
-(update time, `api_url`, `deployment_completed`) and the tail of
-`backend/.state/live/supervisor.log`. The task is `\EarthTrend Live API`
-(`schtasks /run /tn "\EarthTrend Live API"` restarts it manually).
-
-**Recovery without a rebuild**: quick-tunnel URLs change on every tunnel
-restart, which used to require a full Pages rebuild (~5 minutes) before
-visitors could reconnect. The supervisor now also commits the current origin
-to `api-url.json` on the repository's `api-url` branch (fast path, logged as
-"Published endpoint file"); deployed sites check their endpoint every 30 s and
-switch to the published origin within seconds when theirs stops answering
-(`src/services/api/recovery.ts`). The file is read through jsDelivr —
-raw.githubusercontent.com strips query strings from its CDN cache key and
-served hour-old content, while jsDelivr honours the cache-busting timestamp.
-Manual overrides in Settings always win over the published endpoint.
-
-**Requirements for true 24/7**: the PC must stay powered. Sleep on AC is
-disabled; `scripts/Set-Up-AlwaysOn.ps1` (run once, elevates itself) also turns
-off lid-close sleep and hibernation and re-registers the scheduled task so it
-starts **at boot, headless** - after a reboot the API, tunnel and Pages update
-come back before anyone logs in (the boot trigger waits 60 s so SQL Server is
-ready). Task Scheduler stores nothing with the S4U logon; no password is
-needed anywhere. On battery power the machine may still sleep by design -
-keep it plugged in for 24/7.
-
-**Moving to hosted 24/7 (no PC needed)**: the backend is SQL Server-only by
-design (`pyodbc` + ODBC Driver 18 + `Trusted_Connection=yes`, see
-`backend/app/core/database.py`). A Linux PaaS free tier cannot run that stack,
-so the realistic paths are a small VPS/Azure VM (SQL Server Express + FastAPI
-in containers) or adapting `database_url()` to SQL authentication first. Until
-then, the supervisor stack above keeps the site online whenever the PC is on.
-
-## Checklist when the site shows "API unavailable"
-
-1. Open `/settings` and read **Active endpoint** (shows the effective URL).
-2. Press **Test connection** — the result names the failure (timeout, HTTP
-   status, or unreachable host).
-3. If the endpoint is a loopback address → the deployment was built without
-   `VITE_API_BASE_URL`; follow "The fix path" above.
-4. If the endpoint is correct but unreachable → the hosted service is down or
-   its `CORS_ORIGINS` does not include the Pages origin (check the browser
-   console for a CORS error).
+The local build still defaults to `http://127.0.0.1:8000` and can point at a different API from Settings. With the SQL login variables unset, the backend continues to use Windows Integrated Authentication.

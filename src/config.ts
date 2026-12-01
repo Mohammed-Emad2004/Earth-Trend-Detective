@@ -3,6 +3,7 @@ const env = import.meta.env ?? {} as Partial<ImportMetaEnv>
 export const config = {
   demoMode: env.VITE_DEMO_MODE === 'true',
   apiBaseUrl: env.VITE_API_BASE_URL?.trim() || 'http://127.0.0.1:8000',
+  managedApi: env.VITE_GITHUB_PAGES === 'true',
   persistenceKey: 'earthtrend-live.v1',
 } as const
 

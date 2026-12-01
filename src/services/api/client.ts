@@ -1,3 +1,4 @@
+import { config } from '../../config.ts'
 import { effectiveApiBaseUrl } from './endpoint.ts'
 
 export interface ApiErrorShape { message: string; code: string; status: number; request_id?: string | null }
@@ -33,6 +34,7 @@ const statusMessages: Record<number, string> = {
 
 /** Connection failures say what is actually wrong for the current deployment. */
 function connectionMessage(baseUrl: string): string {
+  if (config.managedApi) return 'Could not reach the hosted environmental data service. Please try again shortly.'
   const reachableLocally = typeof location !== 'undefined'
     && ['localhost', '127.0.0.1'].includes(location.hostname)
   if (reachableLocally) {
