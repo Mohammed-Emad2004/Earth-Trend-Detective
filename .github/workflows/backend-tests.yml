@@ -72,5 +72,8 @@ jobs:
             'import pyodbc; assert "ODBC Driver 18 for SQL Server" in pyodbc.drivers()'
           container=$(docker run -d -p 127.0.0.1:8000:8000 earthtrend-api)
           trap 'docker rm -f "$container" >/dev/null' EXIT
-          curl --fail --silent --show-error --max-time 3 --retry 6 --retry-connrefused \
-            --retry-delay 1 http://127.0.0.1:8000/health
+          if ! curl --fail --silent --show-error --max-time 3 --retry 10 --retry-all-errors \
+            --retry-delay 1 http://127.0.0.1:8000/health; then
+            docker logs "$container"
+            exit 1
+          fi
