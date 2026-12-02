@@ -1,6 +1,6 @@
-# EarthTrend Lab production deployment
+# Optional FastAPI and SQL Server deployment
 
-GitHub Pages hosts the React frontend at `https://mohammed-emad2004.github.io/Earth-Trend-Detective/`. The FastAPI service and the certified SQL Server database run on independent hosting. The earlier Windows supervisor used Quick Tunnels with temporary hostnames and depended on the SQL Server PC staying on. Its `api-url` branch and `VITE_API_BASE_URL` repository variable belong to that legacy setup.
+The [public GitHub Pages site](PAGES_ARCHIVE.md) uses the bundled MODIS archive. This guide applies to running the original FastAPI and certified SQL Server dataset as a separate deployment. The earlier Windows supervisor used a Quick Tunnel and depended on a personal computer staying on.
 
 ## Restore the database on the host
 
@@ -31,7 +31,7 @@ Leave `IMPORT_API_KEY` unset on the public API unless import submission is expli
 
 ## Publish the frontend
 
-Set the GitHub Actions repository variable `PRODUCTION_API_ORIGIN` to the API's permanent HTTPS origin. The Pages workflow passes it to Vite as `VITE_API_BASE_URL` and checks readiness and CORS before publishing. Visitors use that one endpoint automatically. Verify the published Overview, map, and an analysis in a fresh browser session after deployment.
+For a separate API-backed frontend, build Vite with `VITE_API_BASE_URL` set to the permanent HTTPS origin and `VITE_STANDALONE=false`. Confirm API readiness and the frontend CORS origin before publishing. Verify the published Overview, map, and an analysis in a fresh browser session.
 
 ## Local development
 

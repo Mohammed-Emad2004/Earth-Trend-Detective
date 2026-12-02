@@ -2,13 +2,11 @@
 
 [Open the live site](https://mohammed-emad2004.github.io/Earth-Trend-Detective/)
 
-**EarthTrend Lab** (Earth Trend Detective) is an observational environmental-analysis workspace. It reads a certified satellite-era dataset — MODIS Terra/Aqua Land Surface Temperature, NDVI/EVI vegetation indices and the GHSL 2020 built-surface snapshot for the Hurghada (Egypt) study area — from Microsoft SQL Server through a FastAPI service, and presents transparent descriptive statistics in a React workspace.
+**EarthTrend Lab** (Earth Trend Detective) explores Earth observations around Hurghada, Egypt. The public site ships an independent **2003–2024 Terra MODIS Collection 6.1 archive**. GitHub Pages serves the measurements with the app, and the browser runs maps, monthly trend analysis, and period comparisons. [Public archive documentation](docs/PAGES_ARCHIVE.md)
 
-The application answers one question honestly: *what did the observed record show between 2003 and 2024?* It contains no forecasts, no trained models, no tourism measurements and no invented values. Every number displayed comes from the certified database.
+The public archive covers daytime and nighttime land surface temperature, NDVI, and EVI. It uses a regular sample of native source cells and retains gaps when a measurement is missing or fails source QA.
 
-- **Live dataset (version 6, certified):** 7,317,772 observations · 7,231 spatial cells · 2003-01-01 → 2024-12-26
-- **Analysis:** descriptive OLS on monthly aggregates, with observed-versus-missing support shown alongside every result
-- **Integrity rule:** missing observations stay null. They are never zero-filled, interpolated or rescaled.
+The repository also retains the original FastAPI and SQL Server implementation. The backend details below describe that installation and its version 6 fusion dataset, which requires its own database.
 
 ---
 
@@ -120,7 +118,7 @@ Two terminals:
 
 `Start-Frontend.ps1` pins the API base URL and sets `VITE_DEMO_MODE=false`. Keep the frontend on `localhost:5173`: the backend CORS configuration allows exactly that origin.
 
-**Deployed builds (GitHub Pages) need a hosted API.** The `PRODUCTION_API_ORIGIN` repository variable supplies the HTTPS data service to the build. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for hosting the API and restoring the certified database.
+**GitHub Pages builds use the bundled MODIS archive.** To preview that mode locally, set `VITE_STANDALONE=true` before starting Vite. See [docs/PAGES_ARCHIVE.md](docs/PAGES_ARCHIVE.md) for the archive build and publication details.
 
 Readiness check:
 
@@ -232,7 +230,7 @@ The `Deploy to GitHub Pages` workflow publishes pushes to `main` and supports ma
 
 The frontend URL is [https://mohammed-emad2004.github.io/Earth-Trend-Detective/](https://mohammed-emad2004.github.io/Earth-Trend-Detective/). Pages builds set the repository asset base and enable hash routing, so shared links such as `/#/methodology` work when refreshed.
 
-FastAPI and SQL Server run on production hosting. Configure `PRODUCTION_API_ORIGIN` with the permanent FastAPI HTTPS address and set the backend's `CORS_ORIGINS` to include `https://mohammed-emad2004.github.io`. Before publishing, the Pages workflow checks that the API allows requests from Pages and reports a current database schema and certified data. The [deployment guide](docs/DEPLOYMENT.md) covers the API container and database recovery.
+The workflow validates the bundled observations and their checksums before publishing the Vite build. The [backend deployment guide](docs/DEPLOYMENT.md) covers operating the separate FastAPI and SQL Server build if its original database is restored.
 
 ## 21. Troubleshooting
 

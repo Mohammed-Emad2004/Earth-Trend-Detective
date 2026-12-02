@@ -5,6 +5,7 @@ import { LiveMapLegend } from '@/components/maps/LiveMapLegend'
 import type { VisibleBounds } from '@/components/maps/LiveStudyMap'
 import { AsyncPanel } from '@/components/common/AsyncPanel'
 import { Button } from '@/components/ui/button'
+import { config } from '@/config'
 import { environmentApi } from '@/services/api/earthtrend'
 import { useAppStore } from '@/store/useAppStore'
 import type { ObservationFilters, TrendFilters } from '@/types/environment'
@@ -72,8 +73,9 @@ export function ExplorerPage() {
     region_id: applied.regionId, dataset_version_id: applied.versionId,
     start_date: applied.snapshotDate, end_date: applied.snapshotDate,
     cell_id: cellId ?? undefined, page: cellId === null ? cellPage : 1,
-    page_size: PAGE_SIZE, sort: 'cell_id', order: 'asc', ...applied.bounds,
-    // Keep complete source rows so NULL measurements remain distinguishable.
+    page_size: PAGE_SIZE, sort: 'cell_id', order: 'asc',
+    // Keep the snapshot page aligned with the unfiltered map's source-cell page.
+    ...(config.standalone ? { indicator: applied.indicatorId } : applied.bounds),
   } : {}, [applied, cellId, cellPage])
   const observations = useQuery({ queryKey: ['environment', 'observations', observationFilters],
     queryFn: ({ signal }) => environmentApi.getObservations(observationFilters, { signal }),
@@ -133,7 +135,7 @@ export function ExplorerPage() {
         </div>
         <div className="pointer-events-none absolute top-3 left-3 z-[500] md:top-5 md:left-5">
           <div className="pointer-events-auto max-w-[380px] rounded-[var(--r-card)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--shadow-pop)]">
-            <div className="flex flex-wrap items-center gap-2"><span className="label text-[var(--accent)]">Explore</span><Tag tone={dataset ? 'ok' : 'warn'}>{dataset ? `Certified version ${applied?.versionId ?? dataset.datasetVersionId}` : 'Awaiting certified data'}</Tag></div>
+            <div className="flex flex-wrap items-center gap-2"><span className="label text-[var(--accent)]">Explore</span><Tag tone={dataset ? 'ok' : 'warn'}>{dataset ? (config.standalone ? dataset.shortName : `Certified version ${applied?.versionId ?? dataset.datasetVersionId}`) : 'Loading published data'}</Tag></div>
             <h1 className="display mt-2 text-[clamp(1.5rem,2.2vw,1.95rem)] text-[var(--ink)]">Read the surface.</h1>
             <p className="mt-1.5 text-[10.5px] leading-relaxed text-[var(--muted)]">{region.data?.name || 'Study area'} | {cells.data?.items.length.toLocaleString() || '0'} of {cells.data?.total.toLocaleString() || '0'} cell centers loaded</p>
           </div>
@@ -162,15 +164,14 @@ export function ExplorerPage() {
               {invalidRange ? <p className="mt-2 text-[11px] text-[var(--danger)]">Choose ordered dates within {minimumDate} to {maximumDate}.</p> : null}
               <button type="button" className="mt-2 text-[11px] text-[var(--accent)] underline" onClick={() => setDraft((current) => ({ ...current, startDate: minimumDate, endDate: maximumDate }))}>Use full historical record</button>
             </section>
-            <Field label="Map acquisition / attachment date" hint="Map values are source observations for this exact date, not period averages. Previous-month features describe the preceding source month.">
+            <Field label={config.standalone ? 'Map composite start date' : 'Map acquisition / attachment date'} hint={config.standalone ? 'Each map reads the MODIS composite starting on this date. Dates without a composite have no map values.' : 'Map values are source observations for this exact date. Previous-month features describe the preceding source month.'}>
               <TextInput type="date" aria-label="Map observation date" value={draft.snapshotDate} min={draft.indicatorId.startsWith('ghsl_') ? '2021-01-01' : minimumDate} max={maximumDate} onChange={(event) => setDraft((current) => ({ ...current, snapshotDate: event.target.value }))} />
             </Field>
-            {invalidSnapshot ? <p className="text-[11px] text-[var(--danger)]">Choose an available historical date; GHSL context is only attached in 2021+.</p> : null}
+            {invalidSnapshot ? <p className="text-[11px] text-[var(--danger)]">Choose a date within the selected record.</p> : null}
             <Button className="w-full" disabled={!dataset || !draftRegionId || !draftIndicator || invalidRange || invalidSnapshot || pending} onClick={submit}>
-              {pending ? <LoaderCircle size={14} className="animate-spin" /> : <MoveRight size={14} />}{pending ? 'Reading SQL data...' : 'Update map & analyze'}
+              {pending ? <LoaderCircle size={14} className="animate-spin" /> : <MoveRight size={14} />}{pending ? 'Reading observations…' : 'Update map & analyze'}
             </Button>
             {pendingChanges ? <p className="text-[11px] text-[var(--warn)]">Filters changed. Apply them to update the displayed data.</p> : null}
-            {pending ? <p role="status" className="text-[11px] text-[var(--muted)]">Regional queries can take 6-14 seconds. No demo fallback is used.</p> : null}
             <section className="border-t border-[var(--line)] pt-4">
               <div className="flex items-center justify-between"><p className="label">Source cell page</p><span className="num text-[10px] text-[var(--faint)]">{cellPage} / {totalPages}</span></div>
               <div className="mt-2 grid grid-cols-2 gap-2"><Button variant="secondary" size="sm" disabled={cellPage <= 1 || cells.isFetching} onClick={() => { setCellId(null); setCellPage((page) => page - 1) }}>Previous</Button><Button variant="secondary" size="sm" disabled={cellPage >= totalPages || cells.isFetching} onClick={() => { setCellId(null); setCellPage((page) => page + 1) }}>Next</Button></div>

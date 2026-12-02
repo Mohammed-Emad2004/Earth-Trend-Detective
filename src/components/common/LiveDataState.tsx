@@ -3,10 +3,11 @@ import { Button } from '@/components/ui/button'
 import { ApiError } from '@/services/api/client'
 
 const ERROR_TITLES: Record<string, string> = { network: 'Backend unavailable',
+  archive_unavailable: 'Published archive unavailable',
   database_unavailable: 'Database unavailable', external_provider_unavailable: 'External provider unavailable',
   timeout: 'Request timed out', invalid_response: 'Invalid service response' }
 
-export function LiveDataState({ loading, error, onRetry, onCancel, message = 'Reading certified observations. Regional queries can take several seconds.' }: {
+export function LiveDataState({ loading, error, onRetry, onCancel, message = 'Reading published observations…' }: {
   loading?: boolean
   error?: unknown
   onRetry?: () => void

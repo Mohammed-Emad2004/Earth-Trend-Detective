@@ -6,6 +6,7 @@ import { Field, SelectField, TextInput } from '@/components/common/Field'
 import { DataNote, PageHeader, ReadoutStrip, SectionHead, Tag } from '@/components/common/Primitives'
 import { LiveDataState, environmentalUnit, nullableNumber } from '@/components/common/LiveDataState'
 import { Button } from '@/components/ui/button'
+import { config } from '@/config'
 import { useCatalog } from '@/hooks/useEnvironment'
 import { environmentApi } from '@/services/api/earthtrend'
 import type { ComparisonFilters, AggregateSummary } from '@/types/environment'
@@ -45,7 +46,7 @@ export function ComparePage() {
     if (!region || !indicator || !dataset) return
     if (aStart > aEnd || bStart > bEnd) { setValidation('Each period must start on or before its end.'); return }
     if (aStart <= bEnd && bStart <= aEnd) { setValidation('Choose two disjoint periods. Overlapping dates cannot be compared.'); return }
-    if (indicator.temporal_support === 'previous_month' && aStart.slice(0, 7) <= bEnd.slice(0, 7) && bStart.slice(0, 7) <= aEnd.slice(0, 7)) { setValidation('Previous-month indicators require disjoint source calendar months.'); return }
+    if ((config.standalone || indicator.temporal_support === 'previous_month') && aStart.slice(0, 7) <= bEnd.slice(0, 7) && bStart.slice(0, 7) <= aEnd.slice(0, 7)) { setValidation('Choose periods with no shared calendar months.'); return }
     const min = dataset.studyPeriod?.start
     const max = dataset.studyPeriod?.end
     if ((min && [aStart, bStart].some((day) => day < min)) || (max && [aEnd, bEnd].some((day) => day > max))) { setValidation(`Choose dates within the published historical record (${min ?? 'unknown start'} to ${max ?? 'unknown end'}).`); return }
@@ -55,7 +56,7 @@ export function ComparePage() {
 
   return (
     <div className="mx-auto max-w-[1560px] px-4 py-8 md:px-7 md:py-10 lg:px-10">
-      <PageHeader eyebrow="06 / Compare" title={<>Read the <em className="text-[var(--accent)]">difference.</em></>} lede="Compare observed monthly aggregates across two disjoint historical periods. Every result comes from the certified environmental database." actions={<Button size="sm" variant="secondary" asChild><Link to="/lab"><FlaskConical size={13} /> New trend analysis</Link></Button>} meta={<div className="flex flex-wrap gap-2"><Tag tone="accent">Descriptive period comparison</Tag><Tag>No forecast or tourism model</Tag></div>} />
+      <PageHeader eyebrow="Compare" title={<>Read the <em className="text-[var(--accent)]">difference.</em></>} lede="Compare observed monthly averages across two disjoint historical periods." actions={<Button size="sm" variant="secondary" asChild><Link to="/lab"><FlaskConical size={13} /> New trend analysis</Link></Button>} />
       <div className="mt-6"><LiveDataState loading={catalog.isPending} error={catalog.error} onRetry={() => { void catalog.refetch() }} message="Loading available regions and source indicators…" /></div>
       <form onSubmit={submit} className="mt-6 rounded-[var(--r-card)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)]">
         <div className="grid gap-4 md:grid-cols-2">
@@ -67,8 +68,8 @@ export function ComparePage() {
           <div className="hidden text-[var(--faint)] md:block"><GitCompare size={20} /></div>
           <fieldset className="grid gap-3 rounded-[var(--r-control)] border border-[var(--line)] p-4 sm:grid-cols-2"><legend className="label px-1 text-[var(--violet)]">Period B</legend><Field label="Start B"><TextInput aria-label="Period B start" type="date" required value={bStart} onChange={(event) => setBStart(event.target.value)} disabled={result.isFetching} /></Field><Field label="End B"><TextInput aria-label="Period B end" type="date" required value={bEnd} onChange={(event) => setBEnd(event.target.value)} disabled={result.isFetching} /></Field></fieldset>
         </div>
-        <p className="mt-4 text-[12px] leading-relaxed text-[var(--muted)]">{indicator?.description} {indicator?.temporal_support === 'previous_month' ? 'Dates refer to source calendar months; repeated attachments are deduplicated.' : 'Acquisitions are averaged within each cell/month before equal-cell regional aggregation.'} GHSL 2020 is excluded because it is a static snapshot.</p>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-[11px] text-[var(--faint)]">{dataset ? `Certified version ${dataset.datasetVersionId} · ${dataset.studyPeriod?.start ?? '—'} to ${dataset.studyPeriod?.end ?? '—'}` : 'No certified dataset available'}</p><Button type="submit" disabled={!ready || result.isFetching}>{result.isFetching ? 'Comparing observed periods…' : 'Compare periods'}<ArrowRight size={14} /></Button></div>
+        <p className="mt-4 text-[12px] leading-relaxed text-[var(--muted)]">{indicator?.description} {indicator?.temporal_support === 'previous_month' ? 'Dates refer to source calendar months; repeated attachments are deduplicated.' : 'Acquisitions are averaged within each cell and month before giving contributing cells equal weight.'}</p>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-[11px] text-[var(--faint)]">{dataset ? `${dataset.shortName} · ${dataset.studyPeriod?.start ?? '—'} to ${dataset.studyPeriod?.end ?? '—'}` : 'No published dataset available'}</p><Button type="submit" disabled={!ready || result.isFetching}>{result.isFetching ? 'Comparing observed periods…' : 'Compare periods'}<ArrowRight size={14} /></Button></div>
       </form>
       <div className="mt-4 space-y-3">
         {validation ? <div role="alert" className="rounded-[var(--r-control)] border border-[var(--warn)] p-4 text-[13px]">{validation}</div> : null}
@@ -76,7 +77,7 @@ export function ComparePage() {
         {dirty && reading ? <DataNote label="Unapplied changes">The result below belongs to the last submitted periods. Choose Compare periods to apply the edited filters.</DataNote> : null}
       </div>
       {reading ? <>
-        <section className="mt-8"><SectionHead title="Observed difference" lede={`${resultIndicator?.name ?? reading.indicator} · certified version ${reading.dataset_version_id}`} action={<Tag tone={reading.availability === 'available' ? 'ok' : 'warn'}>{reading.availability.replaceAll('_', ' ')}</Tag>} />
+        <section className="mt-8"><SectionHead title="Observed difference" lede={`${resultIndicator?.name ?? reading.indicator} · dataset ${reading.dataset_version_id}`} action={<Tag tone={reading.availability === 'available' ? 'ok' : 'warn'}>{reading.availability.replaceAll('_', ' ')}</Tag>} />
           <div className="mt-4"><ReadoutStrip columns={3} items={[
             { label: 'Period A mean', value: reading.period_a.mean == null ? 'Unavailable' : `${nullableNumber(reading.period_a.mean)} ${unit}`, detail: `${reading.period_a.observation_count} observed monthly values / ${reading.period_a.total_slots} slots`, tone: 'accent' },
             { label: 'Period B mean', value: reading.period_b.mean == null ? 'Unavailable' : `${nullableNumber(reading.period_b.mean)} ${unit}`, detail: `${reading.period_b.observation_count} observed monthly values / ${reading.period_b.total_slots} slots`, tone: 'violet' },

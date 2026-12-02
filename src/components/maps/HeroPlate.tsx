@@ -1,4 +1,5 @@
 import { environmentApi } from '@/services/api/earthtrend'
+import { config } from '@/config'
 import { useQuery } from '@tanstack/react-query'
 
 const W = 760
@@ -29,7 +30,7 @@ export function HeroPlate() {
     <figure className="overflow-hidden rounded-[var(--r-panel)] border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
       <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-3">
         <span className="flex items-center gap-2"><span className="text-[13px] font-medium text-[var(--ink)]">{region?.name || 'Study area'}</span><span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-medium tracking-[0.05em] uppercase text-[var(--faint)]">Source grid</span></span>
-        <span className="text-[11.5px] text-[var(--faint)]">{dataset ? `Certified version ${dataset.datasetVersionId}` : 'Awaiting certified data'}</span>
+        <span className="text-[11.5px] text-[var(--faint)]">{dataset ? (config.standalone ? dataset.shortName : `Certified version ${dataset.datasetVersionId}`) : 'Loading source grid…'}</span>
       </figcaption>
       <div className="relative mx-2 overflow-hidden rounded-[14px] border border-[var(--line)] bg-[var(--surface-2)]">
         {error ? <div role="alert" className="flex min-h-[300px] items-center justify-center p-6 text-center text-[13px] text-[var(--danger)]">{error.message}</div> : validBounds ? (

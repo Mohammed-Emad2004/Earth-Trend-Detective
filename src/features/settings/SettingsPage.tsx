@@ -133,7 +133,7 @@ export function SettingsPage() {
           </section>
 
           {/* Data service endpoint */}
-          {config.managedApi ? null : <EndpointSection />}
+          {config.managedApi || config.standalone ? null : <EndpointSection />}
 
           {/* Workspace data */}
           <section aria-labelledby="workspace-data">
@@ -208,7 +208,6 @@ export function SettingsPage() {
           </section>
 
           <DataNote label="Data storage">
-            Resetting or exporting local copies does not change server data. Analysis values come from the API.
             Local storage is per browser profile; clearing site data removes local saved readouts and preferences.
           </DataNote>
         </div>
@@ -220,8 +219,8 @@ export function SettingsPage() {
               <p className="kicker text-[var(--ink)]">Runtime</p>
             </div>
             <dl className="mt-3">
-              <KeyValue label="API base URL" value={<span className="text-[10.5px]">{effectiveApiBaseUrl()}</span>} />
-              <KeyValue label="Analysis mode" value="Observed-data API" />
+              {config.standalone ? null : <KeyValue label="API base URL" value={<span className="text-[10.5px]">{effectiveApiBaseUrl()}</span>} />}
+              <KeyValue label="Analysis mode" value={config.standalone ? 'Browser analysis of the published archive' : 'Observed-data API'} />
               <KeyValue label="Persistence key" value={<span className="text-[10px]">{config.persistenceKey}</span>} />
               <KeyValue label="Stored runs" value={`${experiments.length} (${completed} completed)`} />
               <KeyValue label="Theme" value={theme === 'dark' ? 'Forest night' : 'Paper field'} />
@@ -234,14 +233,13 @@ export function SettingsPage() {
               <p className="kicker text-[var(--ink)]">Where data lives</p>
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">
-              Saved analysis responses and draft selection are persisted in this browser. Catalogs and observations
-              are retrieved from the configured API. No account or operator key is required for certified reads.
+              {config.standalone ? 'Catalogs and observations are served with the site. Drafts and saved analysis results stay in this browser.' : 'Saved results and drafts stay in this browser. Catalogs and observations are retrieved from the configured API.'}
             </p>
             <div className="mt-3 space-y-1.5 border-t border-[var(--line)] pt-3">
               <StatusRow label="Browser storage" state="Active" tone="ok" />
               <StatusRow
-                label="FastAPI service"
-                state={readiness.isPending ? 'Checking readiness…' : readiness.data?.status === 'ready' ? 'Database and certified data ready' : 'Unavailable'}
+                label={config.standalone ? 'MODIS archive' : 'FastAPI service'}
+                state={readiness.isPending ? 'Checking readiness…' : readiness.data?.status === 'ready' ? 'Ready' : 'Unavailable'}
                 tone={readiness.data?.status === 'ready' ? 'ok' : 'off'}
               />
               <StatusRow label="Telemetry" state="None" tone="off" />
@@ -249,7 +247,7 @@ export function SettingsPage() {
             <div className="mt-3"><LiveDataState error={readiness.error} onRetry={() => { void readiness.refetch() }} /></div>
           </div>
 
-          {config.managedApi ? null : <div className="border-y border-[var(--line-strong)] bg-[var(--surface-2)] p-4">
+          {config.managedApi || config.standalone ? null : <div className="border-y border-[var(--line-strong)] bg-[var(--surface-2)] p-4">
             <p className="kicker text-[var(--ink)]">API configuration</p>
             <p className="mt-2 text-[11px] leading-relaxed text-[var(--muted)]">
               The build-time default comes from the environment; a hosted endpoint can also be set at runtime above.

@@ -3,6 +3,7 @@ import { DataNote, PageHeader, KeyValue, Tag } from '@/components/common/Primiti
 import { LiveDataState, environmentalUnit } from '@/components/common/LiveDataState'
 import { RunProgress } from '@/components/feedback/RunProgress'
 import { Button } from '@/components/ui/button'
+import { config } from '@/config'
 import { useCatalog, useCells } from '@/hooks/useEnvironment'
 import { useLabStore } from '@/store/useLabStore'
 import { getErrorMessage } from '@/services/api/earthtrend'
@@ -111,13 +112,13 @@ export function ResearchLabPage() {
   return (
     <div className="mx-auto max-w-[1480px] px-4 py-10 md:px-8 md:py-12">
       <PageHeader eyebrow="Analyze" title={<>Design an <em className="text-[var(--accent)]">observation.</em></>}
-        lede="Select a published source, historical dates and an indicator. Analyze requests real monthly descriptive statistics from the environmental service."
+        lede="Select a published source, historical dates and an indicator to compute monthly descriptive statistics."
         actions={<><Button variant="ghost" size="sm" asChild><Link to="/methodology">Method reference <ArrowUpRight size={13} /></Link></Button>
           <Button variant="secondary" size="sm" disabled={running} onClick={() => { setDraft({ cellId: undefined, bounds: undefined,
             startDate: '2022-01-01', endDate: '2022-12-31', name: 'Hurghada environmental analysis' }); setStep(1); setError(null); if (search) navigate('/lab') }}><RotateCcw size={13} /> Reset</Button></>} />
       <div className="mt-5"><LiveDataState loading={catalog.isPending} error={catalog.error} onRetry={() => void catalog.refetch()} /></div>
       {linkError ? <div role="alert" className="mt-4 rounded-[var(--r-card)] border border-[var(--danger)] p-4 text-[13px]">{linkError} No linked filter has been applied. <Link className="underline" to="/lab">Clear invalid linked filters</Link></div> : null}
-      {!catalog.isPending && !catalog.error && !catalog.datasets.some(d => d.dataVerified) ? <div className="mt-4" role="alert">No certified dataset is available. Analysis is disabled.</div> : null}
+      {!catalog.isPending && !catalog.error && !catalog.datasets.some(d => d.dataVerified) ? <div className="mt-4" role="alert">Analysis requires a published dataset.</div> : null}
       <nav className="mt-8 grid gap-1 rounded-[var(--r-card)] border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-card)] sm:grid-cols-3" aria-label="Analysis steps">
         {STEPS.map(item => <button key={item.id} type="button" disabled={running || (item.id > 1 && !dataValid)} onClick={() => setStep(item.id)}
           aria-current={step === item.id ? 'step' : undefined} className={`flex items-center gap-3 rounded-[var(--r-control)] px-3.5 py-3 text-left disabled:opacity-45 ${step === item.id ? 'bg-[var(--accent-soft)]' : 'text-[var(--muted)]'}`}>
@@ -135,7 +136,7 @@ export function ResearchLabPage() {
                 options={catalog.datasets.map(d => ({ value: d.id, label: `${d.shortName} - version ${d.datasetVersionId ?? 'unavailable'}`, disabled: !d.dataVerified }))} /></Field>
             </div>
             <div className="mt-5"><Field label="Study area"><SelectField ariaLabel="Study area" value={draft.regionId} onChange={value => setDraft({ regionId: value, cellId: undefined, bounds: undefined })} options={catalog.regions.map(r => ({ value: r.id, label: `${r.name}, ${r.country}` }))} /></Field></div>
-            <div className="mt-5"><Field label="Environmental indicator" hint="LST is land surface temperature. NDVI/EVI are indices. GHSL is available as a snapshot in Explore, not a trend.">
+            <div className="mt-5"><Field label="Environmental indicator" hint={config.standalone ? 'Choose day or night land surface temperature, NDVI, or EVI.' : 'LST is land surface temperature. NDVI/EVI are indices. GHSL is a snapshot in Explore.'}>
               <SelectField ariaLabel="Environmental indicator" value={draft.variableId} onChange={value => setDraft({ variableId: value })} options={catalog.indicators.map(i => ({ value: i.id, label: `${i.name} (${environmentalUnit(i.unit)})${i.temporal_support === 'snapshot_2020' ? ' - snapshot only' : ''}`, disabled: i.temporal_support === 'snapshot_2020' }))} />
             </Field></div>
             {indicator?.temporal_support === 'snapshot_2020' ? <div className="mt-3" role="status"><DataNote label="Snapshot only">GHSL 2020 has no historical trend analysis. Choose a time-varying indicator here, or inspect the static snapshot in Explore. No other indicator was substituted.</DataNote></div> : null}
@@ -155,17 +156,17 @@ export function ResearchLabPage() {
           {step === 2 ? <section className={CARD}>
             <h2 className="display text-[1.6rem]">How should it be read?</h2>
             <div className="mt-5 rounded-[var(--r-control)] border border-[var(--accent)] bg-[var(--accent-soft)] p-4"><Tag tone="accent">Available</Tag><h3 className="mt-3 font-medium">Monthly descriptive OLS</h3><p className="mt-2 text-[12px] leading-relaxed">Nonmissing source observations are averaged within each cell and source month, then across contributing cells with equal weight. OLS uses actual elapsed time. Previous-month context is deduplicated and dated to its source month.</p></div>
-            <dl className="mt-4"><KeyValue label="Aggregation" value="Monthly, equal cell weight" /><KeyValue label="Missing data" value="Preserved as null; no interpolation" /><KeyValue label="Quality policy" value="Certified source QA; no extra selectable filter" /></dl>
+            <dl className="mt-4"><KeyValue label="Aggregation" value="Monthly, equal cell weight" /><KeyValue label="Missing data" value="Missing measurements stay blank" /><KeyValue label="Quality policy" value={config.standalone ? 'MODIS source QA' : 'Certified source QA'} /></dl>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">{['Seasonal / annual analysis', 'Mann-Kendall / Sen slope', 'Anomaly detection', 'ML / tourism prediction'].map(label => <button key={label} disabled className="rounded-[var(--r-control)] border border-[var(--line)] p-4 text-left text-[12px] opacity-60">{label}<span className="mt-2 block text-[10px]">Not implemented</span></button>)}</div>
             <div className="mt-5"><DataNote label="Scientific limits">OLS significance is exploratory: seasonality, serial correlation, multiple testing and changing spatial support are not corrected. These results are not forecasts or causal tourism effects.</DataNote></div>
           </section> : null}
-          {step === 3 ? <section className={CARD}><h2 className="display text-[1.6rem]">Review the request.</h2><dl className="mt-5"><KeyValue label="Region" value={region?.name ?? 'Unavailable'} /><KeyValue label="Indicator" value={indicator?.name ?? 'Unavailable'} /><KeyValue label="Dates" value={`${draft.startDate} to ${draft.endDate}`} /><KeyValue label="Dataset version" value={draft.datasetVersionId ?? 'Unavailable'} /><KeyValue label="Spatial support" value={draft.cellId ? `Cell ${draft.cellId}` : 'Selected region'} /><KeyValue label="Method" value="Monthly descriptive OLS" /></dl><p className="mt-4 text-[12px] text-[var(--muted)]">Analyze sends a read-only HTTP request. Regional queries may take 6-14 seconds or longer. No experiment is saved on the server; the response is retained locally in this browser.</p></section> : null}
+          {step === 3 ? <section className={CARD}><h2 className="display text-[1.6rem]">Review the request.</h2><dl className="mt-5"><KeyValue label="Region" value={region?.name ?? 'Unavailable'} /><KeyValue label="Indicator" value={indicator?.name ?? 'Unavailable'} /><KeyValue label="Dates" value={`${draft.startDate} to ${draft.endDate}`} /><KeyValue label="Dataset version" value={draft.datasetVersionId ?? 'Unavailable'} /><KeyValue label="Spatial support" value={draft.cellId ? `Cell ${draft.cellId}` : 'Selected region'} /><KeyValue label="Method" value="Monthly descriptive OLS" /></dl><p className="mt-4 text-[12px] text-[var(--muted)]">{config.standalone ? 'The browser computes this analysis from the published MODIS archive and saves the result to your local library.' : 'The result from the environmental service is saved to your local browser library.'}</p></section> : null}
           {error ? <div role="alert" className="rounded-[var(--r-card)] border border-[var(--danger)] p-4 text-[13px]">{error} No demo result was substituted.</div> : null}
           <div className="flex items-center justify-between gap-3"><Button variant="ghost" disabled={step === 1 || running} onClick={() => setStep(step - 1)}><ArrowLeft size={14} /> Back</Button>
             {step < 3 ? <Button disabled={!dataValid || running} onClick={() => setStep(step + 1)}>Continue <ArrowUpRight size={14} /></Button> : <Button disabled={!dataValid || running} onClick={() => void handleRun()}><Play size={14} /> Analyze</Button>}
           </div>
         </div>
-        <aside className="lg:sticky lg:top-24 lg:self-start"><div className={CARD}><p className="label">Live run sheet</p><h3 className="display mt-3 text-[1.5rem]">{draft.name || 'Untitled analysis'}</h3><dl className="mt-4"><KeyValue label="Region" value={region?.name ?? (catalog.isPending ? 'Loading catalog' : 'Unavailable')} /><KeyValue label="Indicator" value={indicator?.name ?? 'Select indicator'} /><KeyValue label="Units" value={environmentalUnit(indicator?.unit ?? '')} /><KeyValue label="Version" value={draft.datasetVersionId ?? 'Unavailable'} /><KeyValue label="Period" value={`${draft.startDate} / ${draft.endDate}`} /></dl><p className="mt-4 text-[11px] leading-relaxed text-[var(--muted)]">SQL-backed observed data. No generated result, no forecast, no mock fallback.</p></div></aside>
+        <aside className="lg:sticky lg:top-24 lg:self-start"><div className={CARD}><p className="label">Analysis selection</p><h3 className="display mt-3 text-[1.5rem]">{draft.name || 'Untitled analysis'}</h3><dl className="mt-4"><KeyValue label="Region" value={region?.name ?? (catalog.isPending ? 'Loading catalog' : 'Unavailable')} /><KeyValue label="Indicator" value={indicator?.name ?? 'Select indicator'} /><KeyValue label="Units" value={environmentalUnit(indicator?.unit ?? '')} /><KeyValue label="Version" value={draft.datasetVersionId ?? 'Unavailable'} /><KeyValue label="Period" value={`${draft.startDate} / ${draft.endDate}`} /></dl></div></aside>
       </div>
       <RunProgress open={running} configuration={draft} progressIndex={0} onCancel={cancelRun} regionName={region?.name} indicatorName={indicator?.name} />
     </div>

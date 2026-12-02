@@ -38,6 +38,20 @@ const CONTRACT = [
 export function MethodologyPage() {
   const catalog = useCatalog()
   const dataset = catalog.datasets.find((item) => item.dataVerified)
+  if (config.standalone) return (
+    <div className="mx-auto max-w-[1180px] px-4 py-8 md:px-8 md:py-12">
+      <PageHeader eyebrow="Data & method" title={<>How the MODIS archive was built</>}
+        lede="A quality-screened historical record for Hurghada, built from Terra MODIS Collection 6.1. The browser computes the results from the published measurements."
+        actions={dataset ? <a href={dataset.documentationUrl} className="label inline-flex items-center gap-2 text-[var(--accent)]"><FileText size={14} /> Archive documentation</a> : null} />
+      <div className="mt-6"><LiveDataState loading={catalog.isPending} error={catalog.error} onRetry={() => { void catalog.refetch() }} /></div>
+      <div className="mt-8 grid gap-7 md:grid-cols-2">
+        <Method title="Source measurements" body="MOD11A2 provides eight-day daytime and nighttime land surface temperature. MOD13A1 provides 16-day NDVI and EVI. Temperature is converted from scaled Kelvin to Celsius." />
+        <Method title="Sampling and quality" body="The archive samples every fourth native 1 km cell in both grid directions. Vegetation values average quality-accepted 500 m subpixels within the sampled cell. Unavailable and quality-screened measurements stay missing." />
+        <Method title="Monthly trends" body="Average the accepted composites for each cell and month, then give each contributing cell equal weight. Exploratory OLS uses elapsed calendar time and a Student-t confidence interval. Seasonality and serial dependence are not adjusted." />
+        <Method title="Period comparison" body="Compare the mean of observed monthly values across two disjoint periods and inspect their coverage. The difference is descriptive. The archive covers Terra surface temperature and vegetation from 2003 through 2024." />
+      </div>
+    </div>
+  )
   const docs = `${config.apiBaseUrl.replace(/\/+$/, '').replace(/\/api\/v1$/, '')}/docs`
   return (
     <div className="mx-auto max-w-[1560px] px-4 py-8 md:px-7 md:py-10 lg:px-10">

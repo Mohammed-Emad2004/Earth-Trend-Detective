@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CircleMarker, MapContainer, Rectangle, ScaleControl, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet'
+import { CircleMarker, GeoJSON, MapContainer, Rectangle, ScaleControl, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet'
 import type { LatLngBoundsExpression } from 'leaflet'
+import type { GeoJsonObject } from 'geojson'
+import { config } from '@/config'
+import archiveLand from '@/data/archive-land.json'
 import type { ApiRegion, Cell } from '@/types/environment'
 import { sequentialTemp } from '@/utils/color'
 import 'leaflet/dist/leaflet.css'
@@ -13,6 +16,7 @@ export interface VisibleBounds {
 }
 
 const DEFAULT_PADDING: [number, number, number, number] = [26, 26, 26, 26]
+const ARCHIVE_MAP_BOUNDS: LatLngBoundsExpression = [[23, 28], [32, 38]]
 
 function FitSourceExtent({ bounds, padding, docked }: {
   bounds: LatLngBoundsExpression
@@ -81,10 +85,14 @@ export function LiveStudyMap({ region, cells, values, unit = '', selectedCellId,
   }
   return (
     <MapContainer className={docked ? 'field-map field-map--docked h-full w-full' : 'h-full w-full'}
-      center={region.centroid} zoom={11} scrollWheelZoom zoomControl={false} attributionControl>
-      <TileLayer key={tileAttempt} eventHandlers={tileEvents} url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Source markers are cell centers'
-        className={dark ? 'basemap-tiles basemap-dark' : 'basemap-tiles basemap-light'} />
+      center={region.centroid} zoom={11} scrollWheelZoom zoomControl={false} attributionControl
+      maxBounds={config.standalone ? ARCHIVE_MAP_BOUNDS : undefined} maxBoundsViscosity={0.8}
+      style={config.standalone ? { background: dark ? '#111c32' : '#c4dbec' } : undefined}>
+      {config.standalone ? <GeoJSON data={archiveLand as GeoJsonObject} attribution="Land polygons: Natural Earth"
+        interactive={false} style={{ fillColor: 'var(--map-land)', color: 'var(--line-strong)', weight: 1.1, fillOpacity: 1 }} />
+        : <TileLayer key={tileAttempt} eventHandlers={tileEvents} url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Source markers are cell centers'
+          className={dark ? 'basemap-tiles basemap-dark' : 'basemap-tiles basemap-light'} />}
       <FitSourceExtent bounds={bounds} padding={fitPadding} docked={docked} />
       <ZoomControl position="bottomright" />
       <ScaleControl position="bottomright" imperial={false} />

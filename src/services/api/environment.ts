@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { config } from '../../config.ts'
 import { ApiError, request } from './client.ts'
 import type { RequestOptions } from './client.ts'
 import {
@@ -20,7 +21,9 @@ function query(filters: object = {}): string {
   return text ? `?${text}` : ''
 }
 async function validated<T>(path: string, schema: z.ZodType<T>, options?: RequestOptions): Promise<T> {
-  const payload = await request<unknown>(path, options)
+  const payload = config.standalone
+    ? await (await import('./archive.ts')).archiveRequest(path, options?.signal)
+    : await request<unknown>(path, options)
   const parsed = schema.safeParse(payload)
   if (!parsed.success) throw new ApiError({
     code: 'invalid_response', status: 200,
@@ -32,7 +35,7 @@ const prefix = '/api/v1'
 // Small catalog/health reads should fail promptly; analytical reads keep their
 // longer budget. Per-call overrides and cancellation continue to take precedence.
 const catalogOptions = (options?: RequestOptions): RequestOptions => ({ timeoutMs: 15_000, ...options })
-/** These methods always use real HTTP. There is no generated-data fallback. */
+/** Both storage modes expose the same validated observation contracts. */
 export const environmentApi = {
   getRegions: (options?: RequestOptions): Promise<ApiRegion[]> => validated(`${prefix}/regions?page_size=100`, z.array(regionSchema), catalogOptions(options)),
   getRegion: (id: string, options?: RequestOptions): Promise<ApiRegion> => validated(`${prefix}/regions/${encodeURIComponent(id)}`, regionSchema, catalogOptions(options)),

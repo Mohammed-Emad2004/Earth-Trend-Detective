@@ -2,6 +2,7 @@ import { BrandLockup } from '@/components/layout/Brand'
 import { MORE_NAV, PATH_INDEX, PATH_LABELS, PRIMARY_NAV } from '@/components/layout/nav'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/dialog'
+import { config } from '@/config'
 import { useCatalog } from '@/hooks/useEnvironment'
 import { effectiveApiBaseUrl } from '@/services/api/endpoint'
 import { useAppStore } from '@/store/useAppStore'
@@ -27,6 +28,8 @@ export function TopBar({ menuButton }: { menuButton?: ReactNode }) {
   const region = catalog.regions.find((item) => item.id === draft.regionId) ?? catalog.regions[0]
   const variable = catalog.indicators.find((item) => item.id === draft.variableId)
   const published = catalog.datasets.some((item) => item.dataVerified)
+  const dataStatus = catalog.error ? (config.standalone ? 'Archive unavailable' : 'API unavailable')
+    : catalog.isPending ? 'Loading data…' : published ? (config.standalone ? 'MODIS archive ready' : 'Certified observations') : 'No published data'
   const section = useMemo(() => {
     if (location.pathname.startsWith('/results')) return 'Results'
     return PATH_LABELS[location.pathname] ?? 'Workspace'
@@ -126,7 +129,7 @@ export function TopBar({ menuButton }: { menuButton?: ReactNode }) {
         <div className="ml-auto flex items-center gap-1.5">
           <span
             className="mr-1 hidden items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--muted)] xl:inline-flex"
-            title="Observed source data from the certified environmental API. Descriptive results are not predictions."
+            title="Status of the published historical observation record"
           >
             <span
               className={cn(
@@ -135,7 +138,7 @@ export function TopBar({ menuButton }: { menuButton?: ReactNode }) {
               )}
               aria-hidden
             />
-            {catalog.error ? 'API unavailable' : catalog.isPending ? 'Connecting…' : published ? 'Certified observations' : 'No published data'}
+            {dataStatus}
           </span>
           <button
             type="button"
@@ -211,7 +214,7 @@ export function TopBar({ menuButton }: { menuButton?: ReactNode }) {
             </div>
             <div className="flex justify-between py-2.5">
               <dt className="text-[var(--muted)]">Data mode</dt>
-              <dd className="text-[11.5px]">{catalog.error ? 'API unavailable' : catalog.isPending ? 'Connecting to API' : published ? 'Certified observed data' : 'No published data'}</dd>
+              <dd className="text-[11.5px]">{dataStatus}</dd>
             </div>
           </dl>
           <div className="flex flex-wrap gap-2">

@@ -3,6 +3,7 @@ import { BrandLockup } from '@/components/layout/Brand'
 import { CommandPalette } from '@/components/layout/CommandPalette'
 import { NAV_GROUPS } from '@/components/layout/nav'
 import { TopBar } from '@/components/layout/TopBar'
+import { config } from '@/config'
 import { useAppStore } from '@/store/useAppStore'
 import { useLabStore } from '@/store/useLabStore'
 import { cn } from '@/utils/cn'
@@ -53,7 +54,7 @@ function SiteFooter() {
             Source-preserving environmental observations and descriptive analysis. Historical results are not future forecasts.
           </p>
           <p className="mt-4 text-[11.5px] leading-relaxed text-[var(--faint)]">
-            MODIS Terra / Aqua and GHSL source products
+            {config.standalone ? 'Terra MODIS Collection 6.1' : 'MODIS Terra / Aqua and GHSL source products'}
             <br />
             Cell centers and published source extent
           </p>
